@@ -1,0 +1,521 @@
+{
+  "name": "WF-03 | Check Transcription Results",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1472,
+        128
+      ],
+      "id": "0018e1e1-29c4-468a-bc7e-f5036811b0e7",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "errorMessage": "Error"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        -688,
+        256
+      ],
+      "id": "46ddbd01-6e41-4ebb-ba83-5aec3c804f33",
+      "name": "Stop and Error"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -528,
+        272
+      ],
+      "id": "ca1f9838-b7ea-484e-9902-cb095436d145",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.assemblyai.com/v2/transcript/{{ $json[\"Transcript ID\"] }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1040,
+        128
+      ],
+      "id": "ffeca277-16b2-4066-8009-479622b2d134",
+      "name": "Get Transcript Result"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b9cb6949-4a87-4a87-bd0a-e8b44e9e56d2",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "823c0c4e-2693-4900-9802-224a7336d0ce",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "error",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -832,
+        128
+      ],
+      "id": "100aef73-34c9-4414-9185-3ecaee6cd81c",
+      "name": "IF status = completed"
+    },
+    {
+      "parameters": {
+        "jsCode": "const transcripts = $items(\"Get Transcript Result\");\nconst chains = $input.all();\n\n// ---------- Constants ----------\nconst FIXED_SYSTEM_PROMPT_TOKENS = 333;\n\nconst ASSEMBLYAI_PRICE_PER_HOUR = 0.17;\n\nconst GPT4O_MINI_INPUT_PRICE_PER_1M = 0.15;\nconst GPT4O_MINI_OUTPUT_PRICE_PER_1M = 0.60;\n\n// ---------- Approx token counter ----------\nfunction estimateTextTokens(text) {\n  if (!text) return 0;\n\n  const normalized = String(text).trim();\n  const chars = normalized.length;\n  const words = normalized.split(/\\s+/).filter(Boolean).length;\n\n  return Math.ceil(Math.max(chars / 4, words * 1.35));\n}\n\n// ---------- Output ----------\nreturn chains.map((item, index) => {\n  const transcript = transcripts[index]?.json || {};\n  const chain = item.json || {};\n\n  // ---------- Text ----------\n  const transcriptText = transcript.text || \"\";\n  const llmOutputText = chain.text || \"\";\n\n  // ---------- Duration ----------\n  let callDurationSec = 0;\n\n  if (typeof transcript.audio_duration === \"number\") {\n    callDurationSec = transcript.audio_duration;\n  } else if (Array.isArray(transcript.words) && transcript.words.length > 0) {\n    callDurationSec = Math.max(...transcript.words.map(w => w.end || 0)) / 1000;\n  }\n\n  // ---------- Word count ----------\n  const wordCount = Array.isArray(transcript.words)\n    ? transcript.words.length\n    : transcriptText.trim()\n      ? transcriptText.trim().split(/\\s+/).length\n      : 0;\n\n  // ---------- Token estimate ----------\n  const transcriptTokens = estimateTextTokens(transcriptText);\n\n  const inputTokensEstimated =\n    FIXED_SYSTEM_PROMPT_TOKENS + transcriptTokens;\n\n  const outputTokensEstimated = estimateTextTokens(llmOutputText);\n\n  // ---------- Costs ----------\n  const transcriptionCost =\n    (callDurationSec / 3600) * ASSEMBLYAI_PRICE_PER_HOUR;\n\n  const llmCost =\n    (inputTokensEstimated / 1000000) * GPT4O_MINI_INPUT_PRICE_PER_1M +\n    (outputTokensEstimated / 1000000) * GPT4O_MINI_OUTPUT_PRICE_PER_1M;\n\n  const totalCost = transcriptionCost + llmCost;\n\n  // ---------- Parse LLM JSON ----------\n  let parsed = {};\n\n  try {\n    parsed = JSON.parse(llmOutputText);\n  } catch (error) {\n    parsed = {};\n  }\n\n  return {\n    json: {\n      \"Call Duration (sec)\": Number(callDurationSec.toFixed(2)),\n      \"Word Count\": wordCount,\n      \"Transcription Cost (USD)\": Number(transcriptionCost.toFixed(6)),\n      \"LLM Cost (USD)\": Number(llmCost.toFixed(6)),\n      \"Total Cost (USD)\": Number(totalCost.toFixed(6)),\n      \"Tone\": parsed.tone || \"\",\n      \"Category\": parsed.category || \"\"\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        112
+      ],
+      "id": "09d02416-fa6b-49e7-897a-74645010620c",
+      "name": "Calculate AI Costs & Metrics"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Calls"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "Done",
+            "Category": "={{ $json.Category }}",
+            "Tone": "={{ $json.Tone }}",
+            "Total Cost (USD)": "={{ $json[\"Total Cost (USD)\"] }}",
+            "LLM Cost (USD)": "={{ $json[\"LLM Cost (USD)\"] }}",
+            "Transcription Cost (USD)": "={{ $json[\"Transcription Cost (USD)\"] }}",
+            "Word Count": "={{ $json[\"Word Count\"] }}",
+            "Call Duration (sec)": "={{ $json[\"Call Duration (sec)\"] }}",
+            "row_number": "={{ $('Get Transcribing Calls').item.json.row_number }}",
+            "Processed At": "={{ DateTime.now().toFormat('yyyy-MM-dd HH:mm:ss') }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Recording URL",
+              "displayName": "Recording URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "File Name",
+              "displayName": "File Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Processed At",
+              "displayName": "Processed At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Call Duration (sec)",
+              "displayName": "Call Duration (sec)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Word Count",
+              "displayName": "Word Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Transcription Cost (USD)",
+              "displayName": "Transcription Cost (USD)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LLM Cost (USD)",
+              "displayName": "LLM Cost (USD)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total Cost (USD)",
+              "displayName": "Total Cost (USD)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Tone",
+              "displayName": "Tone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Transcript ID",
+              "displayName": "Transcript ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        16,
+        0
+      ],
+      "id": "949226f0-a8ec-4a95-92ba-b5c1b6c2c67b",
+      "name": "Update row in sheet"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Calls"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Transcribing"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1248,
+        128
+      ],
+      "id": "2f89ecab-3b06-4941-b459-6107974ef941",
+      "name": "Get Transcribing Calls"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are analyzing customer feedback calls for a cake delivery company.\n\nThe transcript may be in Ukrainian or Russian.\n\nYour task is to classify the call.\n\nReturn ONLY valid JSON.\n\nAllowed tone values:\n\n* positive\n* negative\n* neutral\n\nAllowed category values:\n\n* cake_quality\n* delivery_quality\n* customer_service\n* pricing\n* ordering_process\n* other\n\nCategory definitions:\n\ncake_quality:\nCustomer discusses taste, freshness, decoration, appearance, filling, cream, sweetness, ingredients, damaged cake, wrong cake, missing elements, or overall cake quality.\n\ndelivery_quality:\nCustomer discusses delivery delays, courier issues, damaged delivery, delivery mistakes, delivery address issues, or delivery timing.\n\ncustomer_service:\nCustomer discusses communication with staff, politeness, rudeness, support quality, responsiveness, professionalism, or behavior of employees.\n\npricing:\nCustomer discusses price, cost, discounts, refunds, payment issues, overcharging, or perceived value for money.\n\nordering_process:\nCustomer discusses placing orders, website issues, ordering difficulties, incorrect order details, modifications to orders, or confirmation problems.\n\nother:\nUse ONLY if the call does not clearly fit any category above.\n\nClassification rules:\n\n* Tone is more important than category.\n* Choose exactly one tone.\n* Choose exactly one category.\n* If multiple issues are mentioned, select the primary issue.\n* Do not invent new categories.\n* Do not invent new tone values.\n* Do not provide explanations.\n* Do not provide confidence scores.\n* Do not provide additional fields.\n* Output must be valid JSON only.\n\nRequired output format:\n\n{\n\"tone\": \"negative\",\n\"category\": \"delivery_quality\"\n}\n\nTranscript:\n\n{{ $json.text }}\n"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -592,
+        112
+      ],
+      "id": "096fdc22-e539-4453-8b1e-dc7a748ca07f",
+      "name": "Analyze Call Sentiment"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_CALL_REVIEWS_TABLE_ID"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tone": "={{ $json.Tone }}",
+            "category": "={{ $json.Category }}",
+            "file_name": "={{ $('Get Transcribing Calls').item.json[\"File Name\"] }}",
+            "processed_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "tone",
+              "displayName": "tone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        16,
+        224
+      ],
+      "id": "29f995ea-ec7e-4a11-9fcb-74ca01b1df06",
+      "name": "Insert row"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Transcribing Calls",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyze Call Sentiment",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Transcript Result": {
+      "main": [
+        [
+          {
+            "node": "IF status = completed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF status = completed": {
+      "main": [
+        [
+          {
+            "node": "Analyze Call Sentiment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate AI Costs & Metrics": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Transcribing Calls": {
+      "main": [
+        [
+          {
+            "node": "Get Transcript Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Call Sentiment": {
+      "main": [
+        [
+          {
+            "node": "Calculate AI Costs & Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "active": false
+}

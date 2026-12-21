@@ -1,0 +1,111 @@
+{
+  "name": "WF-04 | Get Call Stats Tool",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_CALL_REVIEWS_TABLE_ID"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "processed_at",
+              "condition": "gte",
+              "keyValue": "={{ $json.startDate + 'T00:00:00.000+02:00' }}"
+            },
+            {
+              "keyName": "processed_at",
+              "condition": "lte",
+              "keyValue": "={{ $json.endDate + 'T23:59:59.999+02:00' }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "e0d89ad0-4ce1-4f02-b0d5-b9ed1fc61735",
+      "name": "Get Call Reviews",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const reviews = items\n  .map(item => item.json)\n  .filter(row => row.tone && row.category && row.processed_at);\n\nconst totalCalls = reviews.length;\n\nif (totalCalls === 0) {\n  return [{ json: { hasData: false } }];\n}\n\nconst positiveCalls = reviews.filter(r => r.tone === 'positive').length;\nconst neutralCalls  = reviews.filter(r => r.tone === 'neutral').length;\nconst negativeCalls = reviews.filter(r => r.tone === 'negative').length;\n\nconst categoryStats = {};\nfor (const review of reviews) {\n  const category = review.category || 'other';\n  if (!categoryStats[category]) {\n    categoryStats[category] = { total: 0, negative: 0 };\n  }\n  categoryStats[category].total += 1;\n  if (review.tone === 'negative') {\n    categoryStats[category].negative += 1;\n  }\n}\n\nlet worstCategory = null;\nlet worstCategoryNegativeCount = 0;\nfor (const [category, stats] of Object.entries(categoryStats)) {\n  if (stats.negative > worstCategoryNegativeCount) {\n    worstCategoryNegativeCount = stats.negative;\n    worstCategory = category;\n  }\n}\n\nreturn [\n  {\n    json: {\n      hasData: true,\n      totalCalls,\n      positiveCalls,\n      neutralCalls,\n      negativeCalls,\n      categoryStats,\n      worstCategory,\n      worstCategoryNegativeCount\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "79ee512d-d2bb-447c-80f3-23b9461f143d",
+      "name": "Calculate Stats"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "startDate"
+            },
+            {
+              "name": "endDate"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8c0bcbe0-7fd0-4bd2-a5b2-edbf62018005",
+      "name": "Get Call Stats Tool"
+    }
+  ],
+  "connections": {
+    "Get Call Reviews": {
+      "main": [
+        [
+          {
+            "node": "Calculate Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Stats": {
+      "main": [
+        []
+      ]
+    },
+    "Get Call Stats Tool": {
+      "main": [
+        [
+          {
+            "node": "Get Call Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "active": false
+}

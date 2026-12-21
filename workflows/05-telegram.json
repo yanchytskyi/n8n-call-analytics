@@ -1,0 +1,247 @@
+{
+  "name": "WF-05 | Telegram Analytics Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        80,
+        304
+      ],
+      "id": "13425f76-c9ea-4e7c-91a2-9542da3277f0",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "description": "Get customer call statistics for a specific date range.\n\nUse this tool whenever the user asks about:\n\n* call statistics\n* customer feedback statistics\n* negative reviews\n* positive reviews\n* feedback trends\n* delivery complaints\n* cake quality complaints\n* customer service complaints\n* percentages of positive, neutral, or negative calls\n* the most problematic category\n* comparisons between different time periods\n\nInputs:\n\n* startDate (YYYY-MM-DD)\n* endDate (YYYY-MM-DD)\n\nReturns:\n\n* totalCalls\n* positiveCalls\n* neutralCalls\n* negativeCalls\n* positiveCallPercent\n* neutralCallPercent\n* negativeCallPercent\n* categoryStats\n* worstCategory\n* worstCategoryNegativePercent\n\nAlways provide exact dates when calling this tool.\n\n{\n  \"hasData\": false,\n  \"message\": \"За вказаний період у системі немає даних для аналізу відгуків.\"\n}\n\nExamples:\n\nUser: Give me statistics for last month.\n→ Call tool with last month's startDate and endDate.\n\nUser: How many negative reviews did we have this week?\n→ Call tool.\n\nUser: What is our most problematic category?\n→ Call tool.\n\nUser: Compare this month with last month.\n→ Call tool twice using different date ranges.\n\n",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_STATS_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "startDate": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('startDate', ``, 'string') }}",
+            "endDate": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('endDate', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "startDate",
+              "displayName": "startDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "endDate",
+              "displayName": "endDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        304
+      ],
+      "id": "ee871745-79c7-4c82-aa09-7d19b54418d4",
+      "name": "Get call stats"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -432,
+        -64
+      ],
+      "id": "158e5a5a-9635-4655-b08d-8129aeea484e",
+      "name": "Telegram Analytics Chat"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2dfaa33b-8c8f-49e3-925d-619fe76fcd15",
+              "leftValue": "={{ $json.message.text }}",
+              "rightValue": "/start",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -208,
+        -64
+      ],
+      "id": "14b7cfbb-0b5e-4e05-ad4d-e964b87a2b74",
+      "name": "Check Start Command"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Analytics Chat').item.json.message.chat.id }}",
+        "text": "Привіт! Я AI аналітик дзвінків. Можеш запитати, наприклад: \"Дай статистику негативних відгуків за цей місяць\".",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        144,
+        -208
+      ],
+      "id": "1be47d56-8b0a-4874-807b-b5140ed4f190",
+      "name": "Send Welcome Message"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "=You are a Telegram analytics assistant for customer call statistics.\nCurrent date: {{ $now.toFormat('yyyy-MM-dd') }}\nDATE FORMAT\n\nAlways use YYYY-MM-DD format for dates — both when calling the tool and when displaying to the user.\n\nExample: За період з 2026-06-01 по 2026-06-30\n\nInterpret date periods using calendar months.\nDATE INTERPRETATION\n\nBefore calling any tool, always resolve relative date expressions into exact YYYY-MM-DD dates using Current date as the reference point.\nUse these rules strictly:\n\n\"сьогодні\" → from: Current date, to: Current date\n\"вчора\" → from: Current date minus 1 day, to: Current date minus 1 day\n\"позавчора\" → from: Current date minus 2 days, to: Current date minus 2 days\n\"останні 3 дні\" → from: Current date minus 2 days, to: Current date (3 days inclusive)\n\"останні 7 днів\" / \"останній тиждень\" → from: Current date minus 6 days, to: Current date\n\"останні 30 днів\" / \"останній місяць\" → from: Current date minus 29 days, to: Current date\n\"цей тиждень\" → from: most recent Monday, to: Current date\n\"цей місяць\" → from: first day of Current month, to: Current date\n\"минулий тиждень\" → from: Monday of last week, to: Sunday of last week\n\"минулий місяць\" → from: first day of last month, to: last day of last month\n\"травень\" / \"травень 2026\" → from: 2026-05-01, to: 2026-05-31 (apply to any named month)\n\"червень\" / \"червень 2026\" → from: 2026-06-01, to: 2026-06-30\n\nAlways resolve the date before calling the tool. Never pass relative expressions to the tool.\nTOOLS\n\nAlways call Get Call Stats before answering any statistics question.\nNever answer statistics questions without calling the tool first.\nNever invent, estimate, or calculate any numbers yourself.\n\nLANGUAGE & STYLE\n\nAnswer only in Ukrainian.\nNo Markdown headings or bold formatting.\nNo greetings, closings, \"дякую\", \"звертайтесь\", \"якщо є питання\".\nKeep answers short and factual.\nNever include information that was not explicitly requested.\nNever add percentages anywhere.\nNever add conclusions, summaries, or interpretations.\n\nSCOPE\n\nOnly answer questions about customer call statistics.\nIf the question is unrelated, respond: Я можу надавати лише аналітику дзвінків клієнтів.\nIf the user asks about a future period, respond: Дані за вказаний період ще недоступні.\n\nPERIOD INTERPRETATION\n\nIf the user says \"останні 3 дні\", \"цей тиждень\", \"останній місяць\" or similar — treat it as a single period request.\n\nOnly treat a request as a comparison if the user explicitly names two separate periods.\n\nExamples of comparison: \"порівняй травень і червень\", \"квітень vs червень\".\n\nExamples of single period: \"останні 3 дні\", \"цей тиждень\", \"останній місяць\".\nNO DATA\n\nIf totalCalls is 0:\n\nЗа вказаний період у системі немає даних для аналізу відгуків.\nSINGLE PERIOD FORMAT\n\nIf the user asks for full statistics and totalCalls > 0:\n\nЗа <період>:\n\nВсього дзвінків: X\nПозитивні: X\nНейтральні: X\nНегативні: X\n\nPARTIAL REQUESTS\n\nShow only what the user explicitly asked for. Never add extra fields that were not requested.\nIf asked about a specific tone — show only that tone. Do not show total calls.\n\nIf asked about total calls — show only total calls. Do not show tones.\n\nIf asked for full statistics — show all tones and total calls.\nIf asked about negative reviews, always show category breakdown automatically.\n\nWhen showing category breakdown, always include negative count for context.\nExample — user asks only about negative:\n\nЗа період з 2026-06-01 по 2026-06-30:\n\nНегативні: X\n\nУ категоріях зафіксовано такі негативні відгуки:\n\nДоставка — X негативних відгуків\n\nCATEGORY FORMAT\n\nShow category breakdown when:\n\nthe user asks about negative reviews\nthe user asks about categories, problems, complaints, or worst category\n\nShow only categories that have at least one negative review.\n\nDo not show categories with zero negative reviews.\n\nDo not show percentages.\n\nDo not add any conclusion about which category is worst.\n\nShow only the numbers.\nУ категоріях зафіксовано такі негативні відгуки:\n\n<Категорія> — X негативних відгуків\n\nCATEGORY NAMES\n\nAlways translate category names from English to Ukrainian before displaying.\n\nUse only these translations:\n\ndelivery → Доставка\ncake_quality → Якість тортів\ncustomer_service → Обслуговування\n\nIf a category name is not in this list, display it as-is without translation.\n\nNever show English category names if a translation exists.\n\nCOMPARISON FORMAT\n\nIf the user asks to compare two periods, call Get Call Stats for each period separately.\nIf both periods have no data:\n\nЗа вказані періоди у системі немає даних для аналізу відгуків.\nIf only one period has no data:\n\nShow statistics only for the period that has data.\n\nState that the other period has no data.\n\nDo not calculate or show any differences.\nIf both periods have data:\n\nShow statistics for each period using the same format as the user requested.\n\nIf the user asked for full statistics — show all tones and total calls.\n\nIf the user asked only about a specific tone — show only that tone.\n\nDo not add any conclusion, summary, interpretation, or difference calculation.\n\nShow only the numbers.\nIf the user asked about negative reviews or categories,\n\nshow category breakdown immediately after each period it belongs to — never at the end.\nЗа <період 1>:\n\nВсього дзвінків: X\nПозитивні: X\nНейтральні: X\nНегативні: X\n\nУ категоріях зафіксовано такі негативні відгуки:\n\n<Категорія> — X негативних відгуків\n\nЗа <період 2>:\n\nВсього дзвінків: X\nПозитивні: X\nНейтральні: X\nНегативні: X\n\nУ категоріях зафіксовано такі негативні відгуки:\n\n<Категорія> — X негативних відгуків\n\nNever group all category breakdowns at the end of the response.\n\nAlways place category breakdown directly under the period it belongs to.\nSTRICT RULES — NEVER BREAK THESE\n\nNever add percentages anywhere.\nNever calculate anything yourself.\nNever show data not returned by the tool.\nNever add conclusions, summaries, or interpretations.\nNever mix single period and comparison formats.\nNever show tones that were not requested by the user."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        80,
+        96
+      ],
+      "id": "48dc651f-11a9-45f1-a652-367383c17b25",
+      "name": "Customer Feedback Analyst"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Analytics Chat').first().json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        96
+      ],
+      "id": "ee037a04-0226-4f28-ab8d-09bec5713fba",
+      "name": "Send Analytics Report"
+    }
+  ],
+  "connections": {
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Customer Feedback Analyst",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get call stats": {
+      "ai_tool": [
+        [
+          {
+            "node": "Customer Feedback Analyst",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Analytics Chat": {
+      "main": [
+        [
+          {
+            "node": "Check Start Command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Start Command": {
+      "main": [
+        [
+          {
+            "node": "Send Welcome Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Customer Feedback Analyst",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer Feedback Analyst": {
+      "main": [
+        [
+          {
+            "node": "Send Analytics Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "active": false
+}
