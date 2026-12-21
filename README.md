@@ -1,5 +1,7 @@
 # Call Transcription & Sentiment Analytics for a Cake Delivery Company
 
+![Project overview — Call analytics](docs/calls-cover.svg)
+
 **Which issue drew the most negative calls this week?** A manager can ask in Telegram and get a breakdown by topic and sentiment. In the case study test, a report on previously processed calls took **under 30 seconds**. Audio transcription runs separately.
 
 [Watch on Loom](https://www.loom.com/share/5abec8dc136b49bb8ac7a2c5f70484c4) · [Screenshot gallery](docs/demo.md) · [Six n8n workflows](workflows) · [Setup guide](workflows/SETUP.md)
