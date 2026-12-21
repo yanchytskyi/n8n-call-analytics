@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440">
+<title>Call Transcription &amp; Sentiment Analysis</title>
+<defs><radialGradient id="glow" cx="81%" cy="50%" r="48%"><stop stop-color="#B79AFF" stop-opacity=".2"/><stop offset="1" stop-color="#B79AFF" stop-opacity="0"/></radialGradient><pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="14" cy="28" r="1" fill="#B79AFF" opacity=".24"/></pattern></defs>
+<rect width="1280" height="440" fill="#0a111f"/><rect width="1280" height="440" fill="url(#glow)"/><rect x="740" width="540" height="440" fill="url(#dots)"/>
+<g stroke="#B79AFF" stroke-width="2" fill="none"><path d="M738 134H820L868 220H970M738 306H820L868 220" opacity=".46"/><circle cx="738" cy="134" r="6"/><circle cx="738" cy="306" r="6"/></g>
+<g transform="translate(940 140)"><rect width="256" height="256" rx="51" fill="#0a111f"/><rect width="256" height="256" rx="51" fill="#B79AFF" fill-opacity="0.16999999999999998" stroke="#B79AFF" stroke-opacity="0.35" stroke-width="3"/></g>
+<g transform="translate(916 116)"><rect width="256" height="256" rx="51" fill="#0a111f"/><rect width="256" height="256" rx="51" fill="#B79AFF" fill-opacity="0.125" stroke="#B79AFF" stroke-opacity="0.6" stroke-width="3"/></g>
+<g transform="translate(892 92)"><rect width="256" height="256" rx="51" fill="#0a111f"/><rect width="256" height="256" rx="51" fill="#B79AFF" fill-opacity="0.08" stroke="#B79AFF" stroke-opacity="0.85" stroke-width="3"/></g>
+<g transform="translate(1020 220)" stroke="#B79AFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M-72 -6v12"/><path d="M-54 -23v46"/><path d="M-36 -42v84"/><path d="M-18 -20v40"/><path d="M0 -67v134"/><path d="M18 -43v86"/><path d="M36 -15v30"/><path d="M54 -32v64"/><path d="M72 -8v16"/></g>
+<text x="68" y="81" font-family="Consolas,monospace" font-weight="bold" font-size="22" fill="#B79AFF" xml:space="preserve">03   /   CUSTOMER FEEDBACK</text>
+<g font-family="Segoe UI,Arial,sans-serif"><g font-weight="bold" font-size="64" fill="#f1f6ff"><text x="64" y="198">Call Transcription</text><text x="64" y="279">&amp; Sentiment Analysis</text></g><text x="68" y="375" font-size="25" fill="#bacbe0" xml:space="preserve">n8n   /   AssemblyAI   /   OpenAI   /   Telegram</text></g></svg>
